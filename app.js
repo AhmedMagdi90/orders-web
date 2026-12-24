@@ -68,6 +68,7 @@ const ICONS = {
   plus: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5.5v13M5.5 12h13"/></svg>',
   box: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 8.2 12 4l8.5 4.2v7.6L12 20l-8.5-4.2z"/><path d="M3.5 8.2 12 12.4l8.5-4.2M12 12.4V20"/></svg>',
   trash: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9.5 7V5.2A1.2 1.2 0 0 1 10.7 4h2.6a1.2 1.2 0 0 1 1.2 1.2V7"/><path d="M6.2 7l.9 12.1a1.5 1.5 0 0 0 1.5 1.4h6.8a1.5 1.5 0 0 0 1.5-1.4L17.8 7"/></svg>',
+  dots: '<svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="1.9"/><circle cx="12" cy="12" r="1.9"/><circle cx="12" cy="19" r="1.9"/></svg>',
   back: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 5.5 16 12l-6.5 6.5"/></svg>'
 };
 function ico(n, extra) { return '<span class="ic"' + (extra ? ' style="' + extra + '"' : '') + '>' + (ICONS[n] || '') + '</span>'; }
@@ -113,6 +114,89 @@ function nav(active) {
   ).join('') + '</div>';
 }
 
+
+/* ---------- نسخة احتياطية: تصدير واستيراد ---------- */
+function buildBackup() {
+  return JSON.stringify({
+    app: 'orders', version: 1, exportedAt: new Date().toISOString(),
+    suppliers: DB.suppliers, customers: DB.customers, orders: DB.orders
+  }, null, 2);
+}
+function parseBackup(text) {
+  const d = JSON.parse(text);
+  if (!d || !Array.isArray(d.orders) || !Array.isArray(d.suppliers)) throw new Error('bad file');
+  return { suppliers: d.suppliers, customers: Array.isArray(d.customers) ? d.customers : [], orders: d.orders };
+}
+function applyBackup(text) {
+  const d = parseBackup(text);
+  DB = { suppliers: d.suppliers, customers: d.customers, orders: d.orders };
+  saveDB();
+  return { orders: DB.orders.length, customers: DB.customers.length, suppliers: DB.suppliers.length };
+}
+function dataSheet() {
+  sheet('<h3>البيانات</h3>' +
+    '<button class="opt" onclick="exportData()"><span class="av">⬇</span><span style="flex:1"><b style="display:block">صدّر نسخة</b>' +
+    '<span class="small muted">ملف فيه كل الأوردرات والعميلات والموردين</span></span></button>' +
+    '<button class="opt" onclick="importSheet()"><span class="av">⬆</span><span style="flex:1"><b style="display:block">استورد نسخة</b>' +
+    '<span class="small muted">يرجّع البيانات من ملف حفظته</span></span></button>' +
+    '<div class="hint" style="text-align:right;margin-top:12px">' + DB.orders.length + ' أوردر • ' + DB.customers.length + ' عميلة • ' + DB.suppliers.length + ' مورد</div>');
+}
+function exportData() {
+  const text = buildBackup();
+  const name = 'orders-' + new Date().toISOString().slice(0, 10) + '.json';
+  let ok = false;
+  try {
+    const blob = new Blob([text], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = name;
+    document.body.appendChild(a); a.click();
+    setTimeout(() => { URL.revokeObjectURL(url); a.remove(); }, 2000);
+    ok = true;
+  } catch (e) { }
+  sheet('<h3>نسخة من بياناتك</h3>' +
+    '<div class="hint" style="text-align:right">' +
+    (ok ? 'نزل ملف باسم ' + esc(name) + '. احفظه أو ابعته لنفسك على واتساب.' : 'انسخ النص ده واحفظه في مكان آمن.') +
+    '</div>' +
+    '<textarea id="expbox" readonly style="height:140px;direction:ltr;font-size:11px;text-align:left">' + esc(text) + '</textarea>' +
+    '<button class="btn sec" style="margin-top:8px" onclick="copyExport()">انسخ النص كمان</button>' +
+    '<button class="btn" style="margin-top:8px" onclick="closeSheet()">تم</button>');
+}
+function copyExport() {
+  const t = document.getElementById('expbox');
+  if (!t) return;
+  t.removeAttribute('readonly'); t.focus(); t.select();
+  let ok = false;
+  try { ok = document.execCommand('copy'); } catch (e) { }
+  t.setAttribute('readonly', 'readonly');
+  toast(ok ? 'اتنسخ' : 'علّم على النص وانسخه');
+}
+function importSheet() {
+  sheet('<h3>استورد نسخة</h3>' +
+    '<div class="hint" style="text-align:right">اختار ملف النسخة اللي حفظته (آخر ملف بتحمله من هنا).</div>' +
+    '<input type="file" id="impfile" accept=".json,application/json" style="display:none" onchange="doImport(this)">' +
+    '<button class="btn" onclick="document.getElementById(\'impfile\').click()">اختار الملف</button>' +
+    '<div style="height:10px"></div>' +
+    '<button class="btn sec" onclick="closeSheet()">إلغاء</button>');
+}
+function doImport(input) {
+  const f = input && input.files && input.files[0];
+  if (!f) return;
+  const r = new FileReader();
+  r.onload = function () {
+    let d;
+    try { d = parseBackup(String(r.result)); } catch (e) { toast('الملف مش صالح'); return; }
+    const msg = 'هيستبدل ' + DB.orders.length + ' أوردر عندك بـ ' + d.orders.length + ' أوردر من الملف. نكمّل؟';
+    if (!confirm(msg)) return;
+    try {
+      const n = applyBackup(String(r.result));
+      closeSheet(); go('#/orders'); render();
+      toast('اترجعت ' + n.orders + ' أوردر');
+    } catch (e) { toast('حصلت مشكلة في الاستيراد'); }
+  };
+  r.readAsText(f);
+}
+
 /* ---------- orders list ---------- */
 function filtered() {
   const now = new Date();
@@ -135,7 +219,8 @@ function viewOrders() {
   const openCount = DB.orders.filter(isOpen).length;
   let h = '<div class="bar"><button class="iconbtn" onclick="go(\'#/suppliers\')" title="الموردين">' + ICONS.users + '</button>' +
     '<span class="t">الأوردرات</span>' +
-    '<button class="iconbtn plain" onclick="go(\'#/customers\')" title="العميلات">' + ICONS.search + '</button></div><main>';
+    '<button class="iconbtn plain" onclick="go(\'#/customers\')" title="العميلات">' + ICONS.search + '</button>' +
+    '<button class="iconbtn plain" onclick="dataSheet()" title="البيانات">' + ICONS.dots + '</button></div><main>';
 
   h += '<div class="chips">' +
     '<button class="chip ' + (F.sup === 'all' ? 'on' : '') + '" onclick="setF(\'sup\',\'all\')">الكل (' + DB.orders.length + ')</button>' +

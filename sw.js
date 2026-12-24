@@ -1,4 +1,4 @@
-const CACHE = 'orders-v1';
+const CACHE = 'orders-v2';
 const FILES = ['./', './index.html', './app.css', './app.js', './views.js', './manifest.json', './icon-192.png', './icon-512.png'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting()));
