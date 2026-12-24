@@ -137,6 +137,8 @@ function dataSheet() {
   sheet('<h3>البيانات</h3>' +
     '<button class="opt" onclick="exportData()"><span class="av">⬇</span><span style="flex:1"><b style="display:block">صدّر نسخة</b>' +
     '<span class="small muted">ملف فيه كل الأوردرات والعميلات والموردين</span></span></button>' +
+    '<a class="opt" href="orders.apk" download style="text-decoration:none;color:inherit"><span class="av">⬇</span><span style="flex:1"><b style="display:block">نزّل نسخة الأب (APK)</b>' +
+    '<span class="small muted">تتثبت على الموبايل وتشتغل من غير نت</span></span></a>' +
     '<button class="opt" onclick="importSheet()"><span class="av">⬆</span><span style="flex:1"><b style="display:block">استورد نسخة</b>' +
     '<span class="small muted">يرجّع البيانات من ملف حفظته</span></span></button>' +
     '<div class="hint" style="text-align:right;margin-top:12px">' + DB.orders.length + ' أوردر • ' + DB.customers.length + ' عميلة • ' + DB.suppliers.length + ' مورد</div>');
